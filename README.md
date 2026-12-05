@@ -2,7 +2,10 @@ Just a basic doom fire effect. I saw a video about this and wanted to learn how 
 
 
 
-https://github.com/user-attachments/assets/53c42ef4-eef8-4f5d-abe5-e5889a93dc80
+
+https://github.com/user-attachments/assets/66576233-190c-469b-9923-ce4b39133ede
+
+
 
 
 
