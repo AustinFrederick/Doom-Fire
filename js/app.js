@@ -4,6 +4,7 @@ const staticOverlay = document.querySelector('#static-overlay');
 const staticContext = staticOverlay.getContext('2d');
 const paletteButton = document.querySelector('#palette-button');
 const paletteName = document.querySelector('#palette-name');
+const extinguishButton = document.querySelector('#extinguish-button');
 const pixelSize = 8;
 
 const doomPalette = [
@@ -66,7 +67,6 @@ const palettes = {
   Green: createPalette([[1, 8, 3], [4, 55, 20], [14, 142, 52], [93, 235, 120], [239, 255, 241]]),
   Blue: createPalette([[1, 4, 12], [4, 29, 76], [11, 113, 191], [62, 200, 247], [235, 252, 255]]),
   Magic: createPalette([[12, 2, 24], [59, 8, 121], [146, 34, 196], [241, 82, 225], [255, 241, 255]]),
-  RGB: createPalette([[8, 0, 12], [255, 0, 70], [255, 106, 0], [246, 255, 0], [0, 255, 122], [0, 213, 255], [96, 60, 255], [255, 0, 203], [255, 255, 255]]),
 };
 
 const paletteGradients = {
@@ -74,7 +74,6 @@ const paletteGradients = {
   Green: 'linear-gradient(to bottom, #063d16, #20a951 48%, #d8ffdb)',
   Blue: 'linear-gradient(to bottom, #062c63, #168dd2 48%, #ddfbff)',
   Magic: 'linear-gradient(to bottom, #3b0a76, #d93bd4 48%, #fff0ff)',
-  RGB: 'linear-gradient(to bottom, #170022, #6b11d8 28%, #00c6ff 54%, #00ef9a 76%, #e9ff74)',
 };
 
 const paletteOrder = Object.keys(palettes);
@@ -87,6 +86,9 @@ let lastUpdateTime = 0;
 let fireState = [];
 let bottomRow = 0;
 let updateDelay = 15;
+let fuelEnabled = true;
+let animationRunning = true;
+let restartInterval = null;
 
 initializeFire();
 drawStaticOverlay();
@@ -174,6 +176,41 @@ function cyclePalette() {
   updateControlLabels();
 }
 
+function extinguishFire() {
+  fuelEnabled = false;
+  for (let x = 0; x < columns; x += 1) {
+    fireState[getIndex(x, bottomRow)] = 0;
+  }
+  extinguishButton.disabled = true;
+  extinguishButton.textContent = 'Burning out';
+}
+
+function restartFire() {
+  fireState = new Array(columns * rows).fill(0);
+  fuelEnabled = true;
+  animationRunning = true;
+  restartInterval = null;
+  extinguishButton.disabled = false;
+  extinguishButton.textContent = 'Extinguish';
+  requestAnimationFrame(updateFire);
+}
+
+function startRestartCountdown() {
+  let remaining = 3;
+  extinguishButton.textContent = `Building Fire ${remaining}`;
+  restartInterval = window.setInterval(() => {
+    remaining -= 1;
+
+    if (remaining === 0) {
+      window.clearInterval(restartInterval);
+      restartFire();
+      return;
+    }
+
+    extinguishButton.textContent = `Building Fire ${remaining}`;
+  }, 1000);
+}
+
 function setPixel(x, y, color) {
   if (x < 0 || x >= columns || y < 0 || y >= rows) return;
   context.fillStyle = color;
@@ -185,6 +222,8 @@ function clearGrid() {
 }
 
 function renderFuel(){
+  if (!fuelEnabled) return;
+
   // Put maximum heat into every cell on the bottom row.
   for (let x = 0; x < columns; x += 1) {
     fireState[getIndex(x, bottomRow)] = maximumHeat;
@@ -207,12 +246,10 @@ function propagateFire() {
 
       const decay = Math.floor(Math.random() * 3);
       const drift = Math.floor(Math.random() * 3);
+      const newHeat = Math.max(sourceHeat - decay, 0);
 
       const destinationX = Math.max(x - drift, 0);
       const destinationY = y - 1;
-
-      const newHeat = Math.max(sourceHeat - decay, 0);
-
       fireState[getIndex(destinationX, destinationY)] = newHeat;
     }
   }
@@ -225,13 +262,19 @@ function updateFire(timestamp) {
     renderFire();
 
     lastUpdateTime = timestamp;
+
+    if (!fuelEnabled && !fireState.some((heat) => heat > 0)) {
+      animationRunning = false;
+      startRestartCountdown();
+    }
   }
 
-  requestAnimationFrame(updateFire);
+  if (animationRunning) requestAnimationFrame(updateFire);
 }
 
 window.addEventListener('resize', resizeFire);
 
 paletteButton.addEventListener('click', cyclePalette);
+extinguishButton.addEventListener('click', extinguishFire);
 
 window.fireGrid = { clearGrid, setPixel, get columns() { return columns; }, get rows() { return rows; } };

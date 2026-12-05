@@ -104,11 +104,17 @@ textarea {
   opacity: 0.15;
 }
 
-.palette-button {
+.fire-controls {
   position: fixed;
   right: max(1.25rem, env(safe-area-inset-right));
   bottom: max(1.25rem, env(safe-area-inset-bottom));
   z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.palette-button {
   isolation: isolate;
   min-width: 6.25rem;
   min-height: 2.6rem;
@@ -180,8 +186,50 @@ textarea {
   text-shadow: 0 1px 2px rgb(0 0 0 / 72%);
 }
 
+.extinguish-button {
+  box-sizing: border-box;
+  min-width: 7.75rem;
+  min-height: 2.6rem;
+  padding: 0 0.8rem;
+  white-space: nowrap;
+  color: #fff;
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 999px;
+  background: rgb(14 14 19 / 22%);
+  box-shadow: 0 0.45rem 1.25rem rgb(0 0 0 / 18%);
+  backdrop-filter: blur(0.85rem);
+  -webkit-backdrop-filter: blur(0.85rem);
+  font: 750 0.78rem/1 system-ui, sans-serif;
+  letter-spacing: 0.1em;
+  -webkit-text-stroke: 1px rgb(0 0 0 / 62%);
+  paint-order: stroke fill;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 72%);
+  cursor: pointer;
+  transition: transform 180ms ease, color 180ms ease, border-color 180ms ease, opacity 180ms ease;
+}
+
+.extinguish-button:hover:not(:disabled) {
+  transform: translateY(-2px);
+  color: #fff;
+  border-color: rgb(255 159 97 / 58%);
+}
+
+.extinguish-button:active:not(:disabled) {
+  transform: translateY(0) scale(0.97);
+}
+
+.extinguish-button:disabled {
+  cursor: default;
+  opacity: 0.58;
+}
+
+.extinguish-button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
 @media (max-width: 30rem) {
-  .palette-button {
+  .fire-controls {
     right: 0.75rem;
     bottom: 0.75rem;
   }
