@@ -1,0 +1,237 @@
+const canvas = document.querySelector('#fire-canvas');
+const context = canvas.getContext('2d');
+const staticOverlay = document.querySelector('#static-overlay');
+const staticContext = staticOverlay.getContext('2d');
+const paletteButton = document.querySelector('#palette-button');
+const paletteName = document.querySelector('#palette-name');
+const pixelSize = 8;
+
+const doomPalette = [
+  '#070707', // 0
+  '#1F0707', // 1
+  '#2F0F07', // 2
+  '#470F07', // 3
+  '#571707', // 4
+  '#671F07', // 5
+  '#771F07', // 6
+  '#8F2707', // 7
+  '#9F2F07', // 8
+  '#AF3F07', // 9
+  '#BF4707', // 10
+  '#C74707', // 11
+  '#DF4F07', // 12
+  '#DF5707', // 13
+  '#DF5707', // 14
+  '#D75F07', // 15
+  '#D75F07', // 16
+  '#D7670F', // 17
+  '#CF6F0F', // 18
+  '#CF770F', // 19
+  '#CF7F0F', // 20
+  '#CF8717', // 21
+  '#C78717', // 22
+  '#C78F17', // 23
+  '#C7971F', // 24
+  '#BF9F1F', // 25
+  '#BF9F1F', // 26
+  '#BFA727', // 27
+  '#BFA727', // 28
+  '#BFAF2F', // 29
+  '#B7AF2F', // 30
+  '#B7B72F', // 31
+  '#B7B737', // 32
+  '#CFCF6F', // 33
+  '#DFDF9F', // 34
+  '#EFEFC7', // 35
+  '#FFFFFF', // 36
+];
+
+function createPalette(stops) {
+  return Array.from({ length: 37 }, (_, index) => {
+    const position = (index / 36) * (stops.length - 1);
+    const lowerIndex = Math.floor(position);
+    const upperIndex = Math.min(lowerIndex + 1, stops.length - 1);
+    const mix = position - lowerIndex;
+    const lower = stops[lowerIndex];
+    const upper = stops[upperIndex];
+    const red = Math.round(lower[0] + (upper[0] - lower[0]) * mix);
+    const green = Math.round(lower[1] + (upper[1] - lower[1]) * mix);
+    const blue = Math.round(lower[2] + (upper[2] - lower[2]) * mix);
+    return `rgb(${red}, ${green}, ${blue})`;
+  });
+}
+
+const palettes = {
+  DOOM: doomPalette,
+  Green: createPalette([[1, 8, 3], [4, 55, 20], [14, 142, 52], [93, 235, 120], [239, 255, 241]]),
+  Blue: createPalette([[1, 4, 12], [4, 29, 76], [11, 113, 191], [62, 200, 247], [235, 252, 255]]),
+  Magic: createPalette([[12, 2, 24], [59, 8, 121], [146, 34, 196], [241, 82, 225], [255, 241, 255]]),
+  RGB: createPalette([[8, 0, 12], [255, 0, 70], [255, 106, 0], [246, 255, 0], [0, 255, 122], [0, 213, 255], [96, 60, 255], [255, 0, 203], [255, 255, 255]]),
+};
+
+const paletteGradients = {
+  DOOM: 'linear-gradient(to bottom, #741306, #ea5705 48%, #fff7be)',
+  Green: 'linear-gradient(to bottom, #063d16, #20a951 48%, #d8ffdb)',
+  Blue: 'linear-gradient(to bottom, #062c63, #168dd2 48%, #ddfbff)',
+  Magic: 'linear-gradient(to bottom, #3b0a76, #d93bd4 48%, #fff0ff)',
+  RGB: 'linear-gradient(to bottom, #170022, #6b11d8 28%, #00c6ff 54%, #00ef9a 76%, #e9ff74)',
+};
+
+const paletteOrder = Object.keys(palettes);
+let paletteIndex = 0;
+let firePalette = palettes[paletteOrder[paletteIndex]];
+
+let columns = 0;
+let rows = 0;
+let lastUpdateTime = 0;
+let fireState = [];
+let bottomRow = 0;
+let updateDelay = 15;
+
+initializeFire();
+drawStaticOverlay();
+updateControlLabels();
+
+function getIndex(x, y) {
+  return x + y * columns;
+}
+
+const maximumHeat = 36;
+
+
+requestAnimationFrame(updateFire);
+
+function createGrid() {
+  columns = Math.ceil(window.innerWidth / pixelSize);
+  rows = Math.ceil(window.innerHeight / pixelSize);
+
+  // The CSS stretches this low-resolution canvas to the viewport.
+  // Each canvas pixel becomes one fire pixel on screen.
+  canvas.width = columns;
+  canvas.height = rows;
+  clearGrid();
+}
+
+function initializeFire() {
+  createGrid();
+  fireState = new Array(columns * rows).fill(0);
+  bottomRow = rows - 1;
+}
+
+function resizeFire() {
+  const previousState = fireState;
+  const previousColumns = columns;
+  const previousRows = rows;
+
+  createGrid();
+  drawStaticOverlay();
+  const resizedState = new Array(columns * rows).fill(0);
+
+  for (let y = 0; y < rows; y += 1) {
+    const previousY = Math.min(Math.floor((y * previousRows) / rows), previousRows - 1);
+
+    for (let x = 0; x < columns; x += 1) {
+      const previousX = Math.min(Math.floor((x * previousColumns) / columns), previousColumns - 1);
+      resizedState[getIndex(x, y)] = previousState[previousX + previousY * previousColumns];
+    }
+  }
+
+  fireState = resizedState;
+  bottomRow = rows - 1;
+  renderFuel();
+  renderFire();
+}
+
+function drawStaticOverlay() {
+  const devicePixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+  const width = Math.ceil(window.innerWidth * devicePixelRatio);
+  const height = Math.ceil(window.innerHeight * devicePixelRatio);
+
+  staticOverlay.width = width;
+  staticOverlay.height = height;
+
+  const noise = staticContext.createImageData(width, height);
+
+  for (let index = 0; index < noise.data.length; index += 4) {
+    const shade = Math.floor(Math.random() * 256);
+    noise.data[index] = shade;
+    noise.data[index + 1] = shade;
+    noise.data[index + 2] = shade;
+    noise.data[index + 3] = 255;
+  }
+
+  staticContext.putImageData(noise, 0, 0);
+}
+
+function updateControlLabels() {
+  paletteName.textContent = paletteOrder[paletteIndex];
+  paletteButton.style.setProperty('--palette-gradient', paletteGradients[paletteOrder[paletteIndex]]);
+}
+
+function cyclePalette() {
+  paletteIndex = (paletteIndex + 1) % paletteOrder.length;
+  firePalette = palettes[paletteOrder[paletteIndex]];
+  updateControlLabels();
+}
+
+function setPixel(x, y, color) {
+  if (x < 0 || x >= columns || y < 0 || y >= rows) return;
+  context.fillStyle = color;
+  context.fillRect(x, y, 1, 1);
+}
+
+function clearGrid() {
+  context.clearRect(0, 0, columns, rows);
+}
+
+function renderFuel(){
+  // Put maximum heat into every cell on the bottom row.
+  for (let x = 0; x < columns; x += 1) {
+    fireState[getIndex(x, bottomRow)] = maximumHeat;
+  }
+}
+ function renderFire(){
+   // Draw every cell in the state array.
+   for (let y = 0; y < rows; y += 1) {
+     for (let x = 0; x < columns; x += 1) {
+       const heat = fireState[getIndex(x, y)];
+       setPixel(x, y, firePalette[heat]);
+     }
+   }
+ }
+
+function propagateFire() {
+  for (let y = 1; y <= bottomRow; y += 1) {
+    for (let x = 0; x < columns; x += 1) {
+      const sourceHeat = fireState[getIndex(x, y)];
+
+      const decay = Math.floor(Math.random() * 3);
+      const drift = Math.floor(Math.random() * 3);
+
+      const destinationX = Math.max(x - drift, 0);
+      const destinationY = y - 1;
+
+      const newHeat = Math.max(sourceHeat - decay, 0);
+
+      fireState[getIndex(destinationX, destinationY)] = newHeat;
+    }
+  }
+}
+
+function updateFire(timestamp) {
+  if (timestamp - lastUpdateTime >= updateDelay) {
+    renderFuel();
+    propagateFire();
+    renderFire();
+
+    lastUpdateTime = timestamp;
+  }
+
+  requestAnimationFrame(updateFire);
+}
+
+window.addEventListener('resize', resizeFire);
+
+paletteButton.addEventListener('click', cyclePalette);
+
+window.fireGrid = { clearGrid, setPixel, get columns() { return columns; }, get rows() { return rows; } };
