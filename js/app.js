@@ -130,6 +130,7 @@ let pointerHoldSparkInterval = null;
 let pointerHoldStartedAt = 0;
 let cursorSmoke = [];
 let cursorSmokeEndsAt = 0;
+let pointerIsInsideCanvas = false;
 
 initializeFire();
 drawStaticOverlay();
@@ -382,6 +383,7 @@ function setPointerFirePosition(event) {
 function updatePointerFire(event) {
   if (!fuelEnabled || !animationRunning) return;
 
+  pointerIsInsideCanvas = true;
   setPointerFirePosition(event);
 
   if (pointerFire.y >= Math.floor(rows * 2 / 3) && !pointerFireTimer) {
@@ -465,7 +467,20 @@ function clearCursorEffects() {
   cancelPointerHold();
 }
 
+function handleCanvasLeave() {
+  pointerIsInsideCanvas = false;
+  clearCursorEffects();
+}
+
 function spawnPointerFire(timestamp) {
+  const cursorIsInFireZone =
+    pointerIsInsideCanvas && pointerFire.y >= Math.floor(rows * 2 / 3);
+
+  if (pointerFire.active && cursorIsInFireZone) {
+    pointerFire.expiresAt = timestamp + pointerFireDuration;
+    cursorSmokeEndsAt = pointerFire.expiresAt + cursorSmokeExtraDuration;
+  }
+
   if (!pointerFire.active || !fuelEnabled) return;
 
   if (timestamp >= pointerFire.expiresAt) {
@@ -535,8 +550,7 @@ canvas.addEventListener('pointermove', updatePointerFire);
 canvas.addEventListener('pointerdown', sparkFromPointerDown);
 canvas.addEventListener('pointerup', cancelPointerHold);
 canvas.addEventListener('pointercancel', cancelPointerHold);
-canvas.addEventListener('pointerleave', cancelPointerHold);
-canvas.addEventListener('pointerleave', clearCursorEffects);
+canvas.addEventListener('pointerleave', handleCanvasLeave);
 window.addEventListener('blur', clearCursorEffects);
 
 window.fireGrid = { clearGrid, setPixel, get columns() { return columns; }, get rows() { return rows; } };
