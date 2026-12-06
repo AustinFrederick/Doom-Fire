@@ -123,6 +123,7 @@ let pointerFire = {
 const pointerFireDuration = 3000;
 const pointerHoldDuration = 1750;
 const partialSmokeDelay = 750;
+const partialSmokeExtraDuration = 1000;
 const cursorSmokeExtraDuration = 2000;
 let pointerFireTimer = null;
 let pointerHoldTimer = null;
@@ -130,7 +131,9 @@ let pointerHoldSparkInterval = null;
 let pointerHoldStartedAt = 0;
 let cursorSmoke = [];
 let cursorSmokeEndsAt = 0;
+let partialSmokeEndsAt = 0;
 let pointerIsInsideCanvas = false;
+let pointerIsPressed = false;
 
 initializeFire();
 drawStaticOverlay();
@@ -344,9 +347,12 @@ function renderFire(){
 }
 
 function renderCursorSmoke() {
-  const partialSmokeActive = pointerHoldTimer && performance.now() - pointerHoldStartedAt >= partialSmokeDelay;
-  const fullSmokeActive = pointerFire.active || performance.now() < cursorSmokeEndsAt;
-  const smokeStrength = fullSmokeActive ? 2 : partialSmokeActive ? 1 : 0;
+  const heldDuration = performance.now() - pointerHoldStartedAt;
+  const partialSmokeActive = pointerIsPressed && heldDuration >= partialSmokeDelay;
+  const heldSmokeActive = pointerIsPressed && heldDuration >= pointerHoldDuration;
+  const fullSmokeActive = pointerFire.active || heldSmokeActive || performance.now() < cursorSmokeEndsAt;
+  const partialSmokeTailActive = performance.now() < partialSmokeEndsAt;
+  const smokeStrength = fullSmokeActive ? 2 : partialSmokeActive || partialSmokeTailActive ? 1 : 0;
 
   if (smokeStrength) {
     for (let particle = 0; particle < smokeStrength; particle += 1) {
@@ -424,6 +430,7 @@ function sparkFromPointerDown(event) {
   setPointerFirePosition(event);
   sparkAtPointer();
   pointerHoldStartedAt = performance.now();
+  pointerIsPressed = true;
 
   pointerHoldSparkInterval = window.setInterval(() => {
     if (!fuelEnabled || !animationRunning) {
@@ -456,6 +463,21 @@ function cancelPointerHold() {
   }
 }
 
+function releasePointerHold() {
+  if (pointerIsPressed && performance.now() - pointerHoldStartedAt >= pointerHoldDuration) {
+    cursorSmokeEndsAt = Math.max(cursorSmokeEndsAt, performance.now() + cursorSmokeExtraDuration);
+  } else if (pointerIsPressed && performance.now() - pointerHoldStartedAt >= partialSmokeDelay) {
+    partialSmokeEndsAt = performance.now() + partialSmokeExtraDuration;
+  } else {
+    cursorSmoke = [];
+    cursorSmokeEndsAt = 0;
+    partialSmokeEndsAt = 0;
+  }
+
+  pointerIsPressed = false;
+  cancelPointerHold();
+}
+
 function clearCursorEffects() {
   if (pointerFireTimer) {
     window.clearTimeout(pointerFireTimer);
@@ -464,6 +486,8 @@ function clearCursorEffects() {
   pointerFire.active = false;
   cursorSmoke = [];
   cursorSmokeEndsAt = 0;
+  partialSmokeEndsAt = 0;
+  pointerIsPressed = false;
   cancelPointerHold();
 }
 
@@ -548,8 +572,8 @@ extinguishButton.addEventListener('mouseleave', () => {
 fireControls.addEventListener('mouseenter', clearCursorEffects);
 canvas.addEventListener('pointermove', updatePointerFire);
 canvas.addEventListener('pointerdown', sparkFromPointerDown);
-canvas.addEventListener('pointerup', cancelPointerHold);
-canvas.addEventListener('pointercancel', cancelPointerHold);
+canvas.addEventListener('pointerup', releasePointerHold);
+canvas.addEventListener('pointercancel', releasePointerHold);
 canvas.addEventListener('pointerleave', handleCanvasLeave);
 window.addEventListener('blur', clearCursorEffects);
 
