@@ -3,7 +3,11 @@ Just a basic doom fire effect. I saw a video about this and wanted to learn how 
 
 
 
-https://github.com/user-attachments/assets/66576233-190c-469b-9923-ce4b39133ede
+
+https://github.com/user-attachments/assets/a8bcd61d-6e13-47f9-99c2-f23e60a9019d
+
+
+
 
 
 
