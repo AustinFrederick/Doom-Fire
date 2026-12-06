@@ -188,9 +188,12 @@ textarea {
 
 .extinguish-button {
   box-sizing: border-box;
+  position: relative;
+  isolation: isolate;
   min-width: 7.75rem;
   min-height: 2.6rem;
   padding: 0 0.8rem;
+  overflow: hidden;
   white-space: nowrap;
   color: #fff;
   border: 1px solid rgb(255 255 255 / 18%);
@@ -206,6 +209,39 @@ textarea {
   text-shadow: 0 1px 2px rgb(0 0 0 / 72%);
   cursor: pointer;
   transition: transform 180ms ease, color 180ms ease, border-color 180ms ease, opacity 180ms ease;
+}
+
+.extinguish-button::before,
+.extinguish-button::after {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  content: "";
+  opacity: 0;
+  transition: opacity 220ms ease;
+}
+
+.extinguish-button::before {
+  background: var(--palette-gradient);
+}
+
+.extinguish-button::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='.55'/%3E%3C/svg%3E");
+  background-size: 8.75rem 8.75rem;
+  mix-blend-mode: soft-light;
+}
+
+.extinguish-button.is-ignite::before {
+  opacity: 1;
+}
+
+.extinguish-button.is-ignite::after {
+  opacity: 0.22;
+}
+
+.extinguish-button span {
+  position: relative;
+  z-index: 1;
 }
 
 .extinguish-button:hover:not(:disabled) {

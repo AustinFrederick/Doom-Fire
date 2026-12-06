@@ -5,6 +5,7 @@ const staticContext = staticOverlay.getContext('2d');
 const paletteButton = document.querySelector('#palette-button');
 const paletteName = document.querySelector('#palette-name');
 const extinguishButton = document.querySelector('#extinguish-button');
+const extinguishLabelElement = document.querySelector('#extinguish-label');
 const pixelSize = 8;
 
 const doomPalette = [
@@ -65,9 +66,25 @@ function createPalette(stops) {
 const palettes = {
   DOOM: doomPalette,
   Green: createPalette([[1, 8, 3], [4, 55, 20], [14, 142, 52], [93, 235, 120], [239, 255, 241]]),
-  Blue: createPalette([[1, 4, 12], [4, 29, 76], [11, 113, 191], [62, 200, 247], [235, 252, 255]]),
-  Magic: createPalette([[12, 2, 24], [59, 8, 121], [146, 34, 196], [241, 82, 225], [255, 241, 255]]),
+  Blue: createPalette([[0, 0, 0], [4, 29, 76], [11, 113, 191], [62, 200, 247], [235, 252, 255]]),
+  Magic: createPalette([[0, 0, 0], [59, 8, 121], [146, 34, 196], [241, 82, 225], [255, 241, 255]]),
 };
+
+function colorToRgb(color) {
+  if (color.startsWith('#')) {
+    return [
+      Number.parseInt(color.slice(1, 3), 16),
+      Number.parseInt(color.slice(3, 5), 16),
+      Number.parseInt(color.slice(5, 7), 16),
+    ];
+  }
+
+  return color.match(/\d+/g).map(Number);
+}
+
+const paletteRgb = Object.fromEntries(
+  Object.entries(palettes).map(([name, palette]) => [name, palette.map(colorToRgb)]),
+);
 
 const paletteGradients = {
   DOOM: 'linear-gradient(to bottom, #741306, #ea5705 48%, #fff7be)',
@@ -79,6 +96,10 @@ const paletteGradients = {
 const paletteOrder = Object.keys(palettes);
 let paletteIndex = 0;
 let firePalette = palettes[paletteOrder[paletteIndex]];
+let displayedPaletteName = paletteOrder[paletteIndex];
+let paletteTransition = null;
+const paletteTransitionFeather = 12;
+const paletteTransitionSpeed = 2;
 
 let columns = 0;
 let rows = 0;
@@ -89,6 +110,8 @@ let updateDelay = 15;
 let fuelEnabled = true;
 let animationRunning = true;
 let restartInterval = null;
+let extinguishLabel = 'Extinguish';
+let extinguishHovered = false;
 
 initializeFire();
 drawStaticOverlay();
@@ -168,36 +191,97 @@ function drawStaticOverlay() {
 function updateControlLabels() {
   paletteName.textContent = paletteOrder[paletteIndex];
   paletteButton.style.setProperty('--palette-gradient', paletteGradients[paletteOrder[paletteIndex]]);
+  extinguishButton.style.setProperty('--palette-gradient', paletteGradients[paletteOrder[paletteIndex]]);
 }
 
 function cyclePalette() {
   paletteIndex = (paletteIndex + 1) % paletteOrder.length;
-  firePalette = palettes[paletteOrder[paletteIndex]];
+  const nextPaletteName = paletteOrder[paletteIndex];
+  paletteTransition = {
+    from: displayedPaletteName,
+    to: nextPaletteName,
+    front: bottomRow,
+  };
+  displayedPaletteName = nextPaletteName;
   updateControlLabels();
 }
 
+function blendColor(from, to, amount) {
+  const red = Math.round(from[0] + (to[0] - from[0]) * amount);
+  const green = Math.round(from[1] + (to[1] - from[1]) * amount);
+  const blue = Math.round(from[2] + (to[2] - from[2]) * amount);
+  return `rgb(${red}, ${green}, ${blue})`;
+}
+
+function getFireColor(heat, y) {
+  if (!paletteTransition) return firePalette[heat];
+
+  const blendStart = paletteTransition.front - paletteTransitionFeather;
+  const amount = Math.min(1, Math.max(0, (y - blendStart) / paletteTransitionFeather));
+
+  if (amount === 0) return palettes[paletteTransition.from][heat];
+  if (amount === 1) return palettes[paletteTransition.to][heat];
+
+  return blendColor(
+    paletteRgb[paletteTransition.from][heat],
+    paletteRgb[paletteTransition.to][heat],
+    amount,
+  );
+}
+
+function advancePaletteTransition() {
+  if (!paletteTransition) return;
+
+  paletteTransition.front -= paletteTransitionSpeed;
+
+  if (paletteTransition.front + paletteTransitionFeather < 0) {
+    firePalette = palettes[paletteTransition.to];
+    paletteTransition = null;
+  }
+}
+
+function updateExtinguishLabel() {
+  const igniteAvailable = !fuelEnabled && extinguishHovered;
+  extinguishLabelElement.textContent = igniteAvailable ? 'Ignite' : extinguishLabel;
+  extinguishButton.classList.toggle('is-ignite', igniteAvailable);
+}
+
 function extinguishFire() {
+  if (!fuelEnabled) {
+    igniteFire();
+    return;
+  }
+
   fuelEnabled = false;
   for (let x = 0; x < columns; x += 1) {
     fireState[getIndex(x, bottomRow)] = 0;
   }
-  extinguishButton.disabled = true;
-  extinguishButton.textContent = 'Burning out';
+  extinguishLabel = 'Burning out';
+  updateExtinguishLabel();
 }
 
 function restartFire() {
   fireState = new Array(columns * rows).fill(0);
+  igniteFire();
+}
+
+function igniteFire() {
+  const wasRunning = animationRunning;
+  if (restartInterval) window.clearInterval(restartInterval);
+
   fuelEnabled = true;
   animationRunning = true;
   restartInterval = null;
-  extinguishButton.disabled = false;
-  extinguishButton.textContent = 'Extinguish';
-  requestAnimationFrame(updateFire);
+  extinguishLabel = 'Extinguish';
+  updateExtinguishLabel();
+
+  if (!wasRunning) requestAnimationFrame(updateFire);
 }
 
 function startRestartCountdown() {
   let remaining = 3;
-  extinguishButton.textContent = `Building Fire ${remaining}`;
+  extinguishLabel = `Building Fire ${remaining}`;
+  updateExtinguishLabel();
   restartInterval = window.setInterval(() => {
     remaining -= 1;
 
@@ -207,7 +291,8 @@ function startRestartCountdown() {
       return;
     }
 
-    extinguishButton.textContent = `Building Fire ${remaining}`;
+    extinguishLabel = `Building Fire ${remaining}`;
+    updateExtinguishLabel();
   }, 1000);
 }
 
@@ -234,7 +319,7 @@ function renderFuel(){
    for (let y = 0; y < rows; y += 1) {
      for (let x = 0; x < columns; x += 1) {
        const heat = fireState[getIndex(x, y)];
-       setPixel(x, y, firePalette[heat]);
+        setPixel(x, y, getFireColor(heat, y));
      }
    }
  }
@@ -260,6 +345,7 @@ function updateFire(timestamp) {
     renderFuel();
     propagateFire();
     renderFire();
+    advancePaletteTransition();
 
     lastUpdateTime = timestamp;
 
@@ -276,5 +362,13 @@ window.addEventListener('resize', resizeFire);
 
 paletteButton.addEventListener('click', cyclePalette);
 extinguishButton.addEventListener('click', extinguishFire);
+extinguishButton.addEventListener('mouseenter', () => {
+  extinguishHovered = true;
+  updateExtinguishLabel();
+});
+extinguishButton.addEventListener('mouseleave', () => {
+  extinguishHovered = false;
+  updateExtinguishLabel();
+});
 
 window.fireGrid = { clearGrid, setPixel, get columns() { return columns; }, get rows() { return rows; } };
