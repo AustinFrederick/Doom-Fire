@@ -6,6 +6,7 @@ const paletteButton = document.querySelector('#palette-button');
 const paletteName = document.querySelector('#palette-name');
 const extinguishButton = document.querySelector('#extinguish-button');
 const extinguishLabelElement = document.querySelector('#extinguish-label');
+const fireControls = document.querySelector('.fire-controls');
 const pixelSize = 8;
 
 const doomPalette = [
@@ -112,6 +113,23 @@ let animationRunning = true;
 let restartInterval = null;
 let extinguishLabel = 'Extinguish';
 let extinguishHovered = false;
+let pointerFire = {
+  active: false,
+  x: 0,
+  y: 0,
+  expiresAt: 0,
+};
+
+const pointerFireDuration = 3000;
+const pointerHoldDuration = 1750;
+const partialSmokeDelay = 750;
+const cursorSmokeExtraDuration = 500;
+let pointerFireTimer = null;
+let pointerHoldTimer = null;
+let pointerHoldSparkInterval = null;
+let pointerHoldStartedAt = 0;
+let cursorSmoke = [];
+let cursorSmokeEndsAt = 0;
 
 initializeFire();
 drawStaticOverlay();
@@ -253,6 +271,7 @@ function extinguishFire() {
   }
 
   fuelEnabled = false;
+  clearCursorEffects();
   for (let x = 0; x < columns; x += 1) {
     fireState[getIndex(x, bottomRow)] = 0;
   }
@@ -314,15 +333,154 @@ function renderFuel(){
     fireState[getIndex(x, bottomRow)] = maximumHeat;
   }
 }
- function renderFire(){
-   // Draw every cell in the state array.
-   for (let y = 0; y < rows; y += 1) {
-     for (let x = 0; x < columns; x += 1) {
-       const heat = fireState[getIndex(x, y)];
-        setPixel(x, y, getFireColor(heat, y));
-     }
-   }
- }
+function renderFire(){
+  for (let y = 0; y < rows; y += 1) {
+    for (let x = 0; x < columns; x += 1) {
+      const heat = fireState[getIndex(x, y)];
+      setPixel(x, y, getFireColor(heat, y));
+    }
+  }
+}
+
+function renderCursorSmoke() {
+  const partialSmokeActive = pointerHoldTimer && performance.now() - pointerHoldStartedAt >= partialSmokeDelay;
+  const fullSmokeActive = pointerFire.active || performance.now() < cursorSmokeEndsAt;
+  const smokeStrength = fullSmokeActive ? 2 : partialSmokeActive ? 1 : 0;
+
+  if (smokeStrength) {
+    for (let particle = 0; particle < smokeStrength; particle += 1) {
+      cursorSmoke.push({
+        x: pointerFire.x + Math.floor(Math.random() * 5) - 2,
+        y: pointerFire.y - 1 - Math.floor(Math.random() * 3),
+        shade: 112 + Math.floor(Math.random() * 74),
+        life: 16 + Math.floor(Math.random() * 14),
+      });
+    }
+  }
+
+  cursorSmoke = cursorSmoke.filter((particle) => {
+    particle.x -= 0.08 + Math.random() * 0.12;
+    particle.y -= 0.12 + Math.random() * 0.12;
+    particle.life -= 1;
+
+    if (particle.life <= 0) return false;
+
+    setPixel(Math.round(particle.x), Math.round(particle.y), `rgb(${particle.shade}, ${particle.shade}, ${particle.shade})`);
+    return true;
+  });
+}
+
+function setPointerFirePosition(event) {
+  const bounds = canvas.getBoundingClientRect();
+  const x = Math.floor((event.clientX - bounds.left) * columns / bounds.width);
+  const y = Math.floor((event.clientY - bounds.top) * rows / bounds.height);
+
+  pointerFire.x = Math.max(0, Math.min(columns - 1, x));
+  pointerFire.y = Math.max(0, Math.min(rows - 1, y));
+}
+
+function updatePointerFire(event) {
+  if (!fuelEnabled || !animationRunning) return;
+
+  setPointerFirePosition(event);
+
+  if (pointerFire.y >= Math.floor(rows * 2 / 3) && !pointerFireTimer) {
+
+    pointerFireTimer = window.setTimeout(() => {
+      if (pointerFire.y >= Math.floor(rows * 2 / 3)){
+        activatePointerFire();
+      }
+      pointerFireTimer = null;
+    }, pointerHoldDuration);
+
+
+   /* pointerFire.active = true;
+    pointerFire.expiresAt = performance.now() + pointerFireDuration;*/
+  }
+}
+
+function activatePointerFire() {
+  pointerFire.active = true;
+  pointerFire.expiresAt = performance.now() + pointerFireDuration;
+  cursorSmokeEndsAt = pointerFire.expiresAt + cursorSmokeExtraDuration;
+}
+
+function sparkAtPointer() {
+  for (let spark = 0; spark < 7; spark += 1) {
+    const x = Math.max(0, Math.min(columns - 1, pointerFire.x + Math.floor(Math.random() * 7) - 3));
+    const y = Math.max(0, Math.min(bottomRow, pointerFire.y + Math.floor(Math.random() * 5) - 2));
+    const index = getIndex(x, y);
+
+    fireState[index] = Math.max(fireState[index], 18 + Math.floor(Math.random() * 15));
+  }
+}
+
+function sparkFromPointerDown(event) {
+  if (!fuelEnabled || !animationRunning) return;
+
+  cancelPointerHold();
+  setPointerFirePosition(event);
+  sparkAtPointer();
+  pointerHoldStartedAt = performance.now();
+
+  pointerHoldSparkInterval = window.setInterval(() => {
+    if (!fuelEnabled || !animationRunning) {
+      cancelPointerHold();
+      return;
+    }
+
+    sparkAtPointer();
+  }, 70);
+
+  pointerHoldTimer = window.setTimeout(() => {
+    if (fuelEnabled && animationRunning) {
+      activatePointerFire();
+    }
+    pointerHoldTimer = null;
+  }, pointerHoldDuration);
+}
+
+function cancelPointerHold() {
+  if (pointerHoldTimer) {
+    window.clearTimeout(pointerHoldTimer);
+    pointerHoldTimer = null;
+  }
+
+  pointerHoldStartedAt = 0;
+
+  if (pointerHoldSparkInterval) {
+    window.clearInterval(pointerHoldSparkInterval);
+    pointerHoldSparkInterval = null;
+  }
+}
+
+function clearCursorEffects() {
+  if (pointerFireTimer) {
+    window.clearTimeout(pointerFireTimer);
+    pointerFireTimer = null;
+  }
+  pointerFire.active = false;
+  cursorSmoke = [];
+  cursorSmokeEndsAt = 0;
+  cancelPointerHold();
+}
+
+function spawnPointerFire(timestamp) {
+  if (!pointerFire.active || !fuelEnabled) return;
+
+  if (timestamp >= pointerFire.expiresAt) {
+    pointerFire.active = false;
+    return;
+  }
+
+  for (let spark = 0; spark < 4; spark += 1) {
+    const x = Math.max(0, Math.min(columns - 1, pointerFire.x + Math.floor(Math.random() * 5) - 2));
+    const y = Math.max(0, Math.min(bottomRow, pointerFire.y + Math.floor(Math.random() * 3) - 1));
+    const index = getIndex(x, y);
+
+    fireState[index] = Math.max(fireState[index], 24 + Math.floor(Math.random() * 13));
+  }
+}
 
 function propagateFire() {
   for (let y = 1; y <= bottomRow; y += 1) {
@@ -343,8 +501,10 @@ function propagateFire() {
 function updateFire(timestamp) {
   if (timestamp - lastUpdateTime >= updateDelay) {
     renderFuel();
+    spawnPointerFire(timestamp);
     propagateFire();
     renderFire();
+    renderCursorSmoke();
     advancePaletteTransition();
 
     lastUpdateTime = timestamp;
@@ -370,5 +530,11 @@ extinguishButton.addEventListener('mouseleave', () => {
   extinguishHovered = false;
   updateExtinguishLabel();
 });
+fireControls.addEventListener('mouseenter', clearCursorEffects);
+canvas.addEventListener('pointermove', updatePointerFire);
+canvas.addEventListener('pointerdown', sparkFromPointerDown);
+canvas.addEventListener('pointerup', cancelPointerHold);
+canvas.addEventListener('pointercancel', cancelPointerHold);
+canvas.addEventListener('pointerleave', cancelPointerHold);
 
 window.fireGrid = { clearGrid, setPixel, get columns() { return columns; }, get rows() { return rows; } };
