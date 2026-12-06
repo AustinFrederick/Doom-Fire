@@ -123,7 +123,7 @@ let pointerFire = {
 const pointerFireDuration = 3000;
 const pointerHoldDuration = 1750;
 const partialSmokeDelay = 750;
-const cursorSmokeExtraDuration = 500;
+const cursorSmokeExtraDuration = 2000;
 let pointerFireTimer = null;
 let pointerHoldTimer = null;
 let pointerHoldSparkInterval = null;
@@ -536,5 +536,7 @@ canvas.addEventListener('pointerdown', sparkFromPointerDown);
 canvas.addEventListener('pointerup', cancelPointerHold);
 canvas.addEventListener('pointercancel', cancelPointerHold);
 canvas.addEventListener('pointerleave', cancelPointerHold);
+canvas.addEventListener('pointerleave', clearCursorEffects);
+window.addEventListener('blur', clearCursorEffects);
 
 window.fireGrid = { clearGrid, setPixel, get columns() { return columns; }, get rows() { return rows; } };
