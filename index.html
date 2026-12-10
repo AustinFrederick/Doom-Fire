@@ -14,8 +14,6 @@
   <meta property="og:image" content="">
   <meta property="og:image:alt" content="">
 
-  <link rel="icon" href="/favicon.ico" sizes="any">
-  <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon.png">
 
   <link rel="manifest" href="site.webmanifest">
@@ -25,11 +23,32 @@
 <body>
   <canvas id="fire-canvas" aria-label="Doom fire animation"></canvas>
   <canvas id="static-overlay" aria-hidden="true"></canvas>
-  <div class="fire-controls">
-    <button class="palette-button" id="palette-button" type="button" aria-label="Cycle color palette">
-      <strong id="palette-name">DOOM</strong>
-    </button>
+  <div class="controls-menu">
+    <div class="menu-actions">
+      <button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open fire controls" aria-controls="fire-controls" aria-expanded="false"><span aria-hidden="true">☰</span></button>
+      <button class="reset-button" id="reset-button" type="button" hidden>Reset</button>
+    </div>
+  <div class="fire-controls" id="fire-controls" hidden>
+    <div class="palette-controls">
+      <button class="palette-button" id="palette-button" type="button" aria-label="Cycle color palette">
+        <strong id="palette-name">DOOM</strong>
+      </button>
+      <button class="display-button" id="display-button" type="button" aria-label="Show numbers"><span id="display-number-icon" aria-hidden="true">#</span><img id="display-fire-icon" src="img/pixel-fire.svg" alt="" hidden></button>
+    </div>
     <button class="extinguish-button" id="extinguish-button" type="button"><span id="extinguish-label">Extinguish</span></button>
+    <label class="speed-control" for="fire-speed">
+      <span>Speed</span>
+      <input id="fire-speed" type="range" min="1" max="5" step="1" value="4" aria-label="Flame speed">
+    </label>
+    <label class="speed-control" for="pixel-size">
+      <span>Pixel size</span>
+      <input id="pixel-size" type="range" min="5" max="20" step="1" value="8" aria-label="Pixel size">
+    </label>
+    <div class="play-controls">
+      <button class="play-button" id="play-button" type="button">Pause</button>
+      <button class="step-button" id="step-button" type="button" aria-label="Step fire forward one frame" hidden><span aria-hidden="true">↻</span></button>
+    </div>
+  </div>
   </div>
   <script src="js/app.js"></script>
 

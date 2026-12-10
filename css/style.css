@@ -104,6 +104,15 @@ textarea {
   opacity: 0.15;
 }
 
+#number-canvas {
+  display: none;
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+}
+
 .fire-controls {
   position: fixed;
   right: max(1.25rem, env(safe-area-inset-right));
@@ -264,11 +273,295 @@ textarea {
   outline-offset: 3px;
 }
 
+.fire-controls {
+  gap: 0;
+  max-width: calc(100vw - 1.5rem);
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 22%);
+  border-radius: 12px;
+  background: rgb(14 14 19 / 65%);
+  box-shadow: 0 0.6rem 1.8rem rgb(0 0 0 / 22%);
+  backdrop-filter: blur(0.85rem);
+  -webkit-backdrop-filter: blur(0.85rem);
+  transition: background-color 180ms ease;
+}
+
+.fire-controls:hover,
+.fire-controls:focus-within {
+  background: rgb(14 14 19 / 88%);
+}
+
+.fire-controls .palette-button,
+.fire-controls .extinguish-button {
+  position: relative;
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  border: 0;
+  border-right: 1px solid rgb(255 255 255 / 16%);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  transform: none;
+}
+
+.fire-controls .palette-button::before,
+.fire-controls .palette-button::after,
+.fire-controls .extinguish-button::before,
+.fire-controls .extinguish-button::after {
+  display: none;
+}
+
+.fire-controls .palette-button:hover,
+.fire-controls .extinguish-button:hover {
+  background: rgb(255 255 255 / 10%);
+}
+
+.speed-control {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0 0.8rem;
+  color: white;
+  font: 750 0.78rem/1 system-ui, sans-serif;
+  letter-spacing: 0.1em;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 90%);
+}
+
+.speed-control input {
+  width: 6rem;
+  min-width: 2rem;
+  margin: 0;
+  accent-color: #fff;
+  cursor: pointer;
+}
+
+.speed-control input:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
 @media (max-width: 30rem) {
   .fire-controls {
     right: 0.75rem;
     bottom: 0.75rem;
   }
+
+  .speed-control input {
+    width: 3rem;
+  }
+
+  .fire-controls .palette-button {
+    min-width: 4.75rem;
+    padding: 0 0.5rem;
+  }
+
+  .fire-controls .extinguish-button {
+    min-width: 7.25rem;
+    padding: 0 0.4rem;
+  }
+
+  .speed-control {
+    gap: 0.3rem;
+    padding: 0 0.4rem;
+  }
+}
+
+.controls-menu {
+  position: fixed;
+  z-index: 2;
+  left: max(1.25rem, env(safe-area-inset-left));
+  bottom: max(1.25rem, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.menu-toggle,
+.fire-controls {
+  border: 1px solid rgb(255 255 255 / 22%);
+  border-radius: 12px;
+  background: rgb(14 14 19 / 35%);
+  box-shadow: 0 0.6rem 1.8rem rgb(0 0 0 / 22%), inset 0 1px rgb(255 255 255 / 10%);
+  backdrop-filter: blur(0.85rem);
+  -webkit-backdrop-filter: blur(0.85rem);
+}
+
+.menu-toggle {
+  width: 2.75rem;
+  height: 2.75rem;
+  color: white;
+  font: 1.2rem/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.fire-controls {
+  position: static;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: min(16rem, calc(100vw - 1.5rem));
+  max-height: calc(100vh - 5rem);
+  overflow-y: auto;
+}
+
+.fire-controls[hidden] {
+  display: none;
+}
+
+.fire-controls .palette-button,
+.fire-controls .extinguish-button,
+.play-button,
+.fire-controls .speed-control {
+  min-height: 2.75rem;
+  width: 100%;
+  box-sizing: border-box;
+  border: 0;
+  border-bottom: 1px solid rgb(255 255 255 / 16%);
+}
+
+.fire-controls .speed-control {
+  justify-content: space-between;
+  padding: 0 0.8rem;
+}
+
+.fire-controls .speed-control input {
+  width: 6rem;
+}
+
+.play-button {
+  border-bottom: 0;
+  background: transparent;
+  color: #fff;
+  font: 750 0.78rem/1 system-ui, sans-serif;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+}
+
+.play-button:hover,
+.menu-toggle:hover {
+  background: rgb(255 255 255 / 10%);
+}
+
+.menu-toggle:focus-visible,
+.play-button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -3px;
+}
+
+.fire-controls:focus-within {
+  background: rgb(14 14 19 / 35%);
+}
+
+.fire-controls:hover {
+  background: rgb(14 14 19 / 65%);
+}
+
+.fire-controls .extinguish-button,
+.fire-controls .extinguish-button:hover:not(:disabled),
+.fire-controls .extinguish-button:active:not(:disabled) {
+  border: 0;
+  border-bottom: 1px solid rgb(255 255 255 / 16%);
+  transform: none;
+}
+
+.menu-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.reset-button {
+  height: 2.75rem;
+  padding: 0 1rem;
+  border: 1px solid rgb(255 255 255 / 22%);
+  border-radius: 12px;
+  color: white;
+  background: rgb(14 14 19 / 35%);
+  backdrop-filter: blur(0.85rem);
+  -webkit-backdrop-filter: blur(0.85rem);
+  font: 750 0.78rem/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.play-controls {
+  display: flex;
+  min-height: 2.75rem;
+}
+
+.palette-controls {
+  display: flex;
+  min-height: 2.75rem;
+  border-bottom: 1px solid rgb(255 255 255 / 16%);
+}
+
+.fire-controls .palette-controls .palette-button {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  border: 0;
+}
+
+.display-button {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  flex: 0 0 2.75rem;
+  border: 0;
+  border-left: 1px solid rgb(255 255 255 / 16%);
+  background: transparent;
+  color: white;
+  font: 700 1.15rem/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.display-button img {
+  width: 1.15rem;
+  height: 1.15rem;
+  filter: invert(1);
+}
+
+.display-button:hover {
+  background: rgb(255 255 255 / 10%);
+}
+
+.display-button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -3px;
+}
+
+.play-controls .play-button {
+  flex: 1;
+  min-width: 0;
+}
+
+.step-button {
+  width: 2.75rem;
+  border: 0;
+  border-left: 1px solid rgb(255 255 255 / 16%);
+  background: transparent;
+  color: white;
+  font: 1.35rem/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.step-button span {
+  display: inline-block;
+  transform: rotate(90deg);
+}
+
+.step-button:hover,
+.reset-button:hover {
+  background: rgb(255 255 255 / 10%);
+}
+
+.step-button:focus-visible,
+.reset-button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -3px;
 }
 
 /* ==========================================================================

@@ -7,7 +7,23 @@ const paletteName = document.querySelector('#palette-name');
 const extinguishButton = document.querySelector('#extinguish-button');
 const extinguishLabelElement = document.querySelector('#extinguish-label');
 const fireControls = document.querySelector('.fire-controls');
-const pixelSize = 8;
+const fireSpeed = document.querySelector('#fire-speed');
+const pixelSizeControl = document.querySelector('#pixel-size');
+const menuToggle = document.querySelector('#menu-toggle');
+const controlsMenu = document.querySelector('.controls-menu');
+const playButton = document.querySelector('#play-button');
+const stepButton = document.querySelector('#step-button');
+const resetButton = document.querySelector('#reset-button');
+const displayButton = document.querySelector('#display-button');
+const displayNumberIcon = document.querySelector('#display-number-icon');
+const displayFireIcon = document.querySelector('#display-fire-icon');
+let showNumbers = false;
+let pixelSize = 8;
+const numberCanvas = document.createElement('canvas');
+const numberContext = numberCanvas.getContext('2d');
+numberCanvas.id = 'number-canvas';
+numberCanvas.setAttribute('aria-hidden', 'true');
+canvas.insertAdjacentElement('afterend', numberCanvas);
 
 const doomPalette = [
   '#070707', // 0
@@ -110,9 +126,8 @@ let bottomRow = 0;
 let updateDelay = 15;
 let fuelEnabled = true;
 let animationRunning = true;
-let restartInterval = null;
-let extinguishLabel = 'Extinguish';
-let extinguishHovered = false;
+let firePaused = false;
+let fireFrame = null;
 let pointerFire = {
   active: false,
   x: 0,
@@ -146,13 +161,13 @@ function getIndex(x, y) {
 const maximumHeat = 36;
 
 
-requestAnimationFrame(updateFire);
+fireFrame = requestAnimationFrame(updateFire);
 
 function createGrid() {
   columns = Math.ceil(window.innerWidth / pixelSize);
   rows = Math.ceil(window.innerHeight / pixelSize);
 
-  // The CSS stretches this low-resolution canvas to the viewport.
+  // The CSS stretches this low resolution canvas to the viewport.
   // Each canvas pixel becomes one fire pixel on screen.
   canvas.width = columns;
   canvas.height = rows;
@@ -196,6 +211,8 @@ function drawStaticOverlay() {
 
   staticOverlay.width = width;
   staticOverlay.height = height;
+  numberCanvas.width = width;
+  numberCanvas.height = height;
 
   const noise = staticContext.createImageData(width, height);
 
@@ -263,9 +280,7 @@ function advancePaletteTransition() {
 }
 
 function updateExtinguishLabel() {
-  const igniteAvailable = !fuelEnabled && extinguishHovered;
-  extinguishLabelElement.textContent = igniteAvailable ? 'Ignite' : extinguishLabel;
-  extinguishButton.classList.toggle('is-ignite', igniteAvailable);
+  extinguishLabelElement.textContent = fuelEnabled ? 'Extinguish' : 'Ignite';
 }
 
 function extinguishFire() {
@@ -279,44 +294,18 @@ function extinguishFire() {
   for (let x = 0; x < columns; x += 1) {
     fireState[getIndex(x, bottomRow)] = 0;
   }
-  extinguishLabel = 'Burning out';
   updateExtinguishLabel();
-}
-
-function restartFire() {
-  fireState = new Array(columns * rows).fill(0);
-  igniteFire();
 }
 
 function igniteFire() {
   const wasRunning = animationRunning;
-  if (restartInterval) window.clearInterval(restartInterval);
 
   fuelEnabled = true;
   animationRunning = true;
-  restartInterval = null;
-  extinguishLabel = 'Extinguish';
   updateExtinguishLabel();
+  updateResetButton();
 
-  if (!wasRunning) requestAnimationFrame(updateFire);
-}
-
-function startRestartCountdown() {
-  let remaining = 3;
-  extinguishLabel = `Building Fire ${remaining}`;
-  updateExtinguishLabel();
-  restartInterval = window.setInterval(() => {
-    remaining -= 1;
-
-    if (remaining === 0) {
-      window.clearInterval(restartInterval);
-      restartFire();
-      return;
-    }
-
-    extinguishLabel = `Building Fire ${remaining}`;
-    updateExtinguishLabel();
-  }, 1000);
+  if (!wasRunning && !firePaused) fireFrame = requestAnimationFrame(updateFire);
 }
 
 function setPixel(x, y, color) {
@@ -338,10 +327,33 @@ function renderFuel(){
   }
 }
 function renderFire(){
+  if (showNumbers) {
+    renderFireNumbers();
+    return;
+  }
+
   for (let y = 0; y < rows; y += 1) {
     for (let x = 0; x < columns; x += 1) {
       const heat = fireState[getIndex(x, y)];
       setPixel(x, y, getFireColor(heat, y));
+    }
+  }
+}
+
+function renderFireNumbers() {
+  const cellWidth = numberCanvas.width / columns;
+  const cellHeight = numberCanvas.height / rows;
+  numberContext.fillStyle = '#000';
+  numberContext.fillRect(0, 0, numberCanvas.width, numberCanvas.height);
+  numberContext.font = `${Math.max(1, cellHeight * 0.8)}px monospace`;
+  numberContext.textAlign = 'center';
+  numberContext.textBaseline = 'middle';
+
+  for (let y = 0; y < rows; y += 1) {
+    for (let x = 0; x < columns; x += 1) {
+      const heat = fireState[getIndex(x, y)];
+      numberContext.fillStyle = getFireColor(heat, y);
+      numberContext.fillText(String(heat), (x + 0.5) * cellWidth, (y + 0.5) * cellHeight, cellWidth * 0.95);
     }
   }
 }
@@ -372,7 +384,18 @@ function renderCursorSmoke() {
 
     if (particle.life <= 0) return false;
 
-    setPixel(Math.round(particle.x), Math.round(particle.y), `rgb(${particle.shade}, ${particle.shade}, ${particle.shade})`);
+    const x = Math.round(particle.x);
+    const y = Math.round(particle.y);
+    const color = `rgb(${particle.shade}, ${particle.shade}, ${particle.shade})`;
+
+    if (showNumbers) {
+      const cellWidth = numberCanvas.width / columns;
+      const cellHeight = numberCanvas.height / rows;
+      numberContext.fillStyle = color;
+      numberContext.fillText(String(Math.max(0, Math.min(36, particle.life))), (x + 0.5) * cellWidth, (y + 0.5) * cellHeight, cellWidth * 0.95);
+    } else {
+      setPixel(x, y, color);
+    }
     return true;
   });
 }
@@ -537,8 +560,7 @@ function propagateFire() {
   }
 }
 
-function updateFire(timestamp) {
-  if (timestamp - lastUpdateTime >= updateDelay) {
+function stepFire(timestamp) {
     renderFuel();
     spawnPointerFire(timestamp);
     propagateFire();
@@ -550,26 +572,110 @@ function updateFire(timestamp) {
 
     if (!fuelEnabled && !fireState.some((heat) => heat > 0)) {
       animationRunning = false;
-      startRestartCountdown();
     }
+}
+
+function updateFire(timestamp) {
+  if (firePaused) return;
+
+  if (timestamp - lastUpdateTime >= updateDelay) {
+    stepFire(timestamp);
   }
 
-  if (animationRunning) requestAnimationFrame(updateFire);
+  if (animationRunning) fireFrame = requestAnimationFrame(updateFire);
 }
 
 window.addEventListener('resize', resizeFire);
 
-paletteButton.addEventListener('click', cyclePalette);
-extinguishButton.addEventListener('click', extinguishFire);
-extinguishButton.addEventListener('mouseenter', () => {
-  extinguishHovered = true;
-  updateExtinguishLabel();
+function updateResetButton() {
+  resetButton.hidden = fireControls.hidden || (paletteIndex === 0 && !showNumbers && Number(fireSpeed.value) === 4 && pixelSize === 8 && !firePaused && fuelEnabled);
+}
+
+function updateDisplayMode() {
+  numberCanvas.style.display = showNumbers ? 'block' : 'none';
+  canvas.style.opacity = showNumbers ? '0' : '1';
+  displayNumberIcon.hidden = showNumbers;
+  displayFireIcon.toggleAttribute('hidden', !showNumbers);
+  displayButton.setAttribute('aria-label', showNumbers ? 'Show flames' : 'Show numbers');
+  renderFire();
+}
+
+function setMenuOpen(opening) {
+  fireControls.hidden = !opening;
+  menuToggle.setAttribute('aria-expanded', String(opening));
+  menuToggle.setAttribute('aria-label', opening ? 'Close fire controls' : 'Open fire controls');
+  updateResetButton();
+}
+
+paletteButton.addEventListener('click', () => {
+  cyclePalette();
+  updateResetButton();
 });
-extinguishButton.addEventListener('mouseleave', () => {
-  extinguishHovered = false;
-  updateExtinguishLabel();
+displayButton.addEventListener('click', () => {
+  showNumbers = !showNumbers;
+  updateDisplayMode();
+  updateResetButton();
 });
-fireControls.addEventListener('mouseenter', clearCursorEffects);
+fireSpeed.addEventListener('input', () => {
+  updateDelay = 75 - Number(fireSpeed.value) * 15;
+  updateResetButton();
+});
+pixelSizeControl.addEventListener('input', () => {
+  pixelSize = Number(pixelSizeControl.value);
+  resizeFire();
+  updateResetButton();
+});
+menuToggle.addEventListener('click', () => {
+  setMenuOpen(fireControls.hidden);
+});
+playButton.addEventListener('click', () => {
+  firePaused = !firePaused;
+  playButton.textContent = firePaused ? 'Play' : 'Pause';
+  stepButton.hidden = !firePaused;
+  if (firePaused) cancelAnimationFrame(fireFrame);
+  if (!firePaused && animationRunning) fireFrame = requestAnimationFrame(updateFire);
+  updateResetButton();
+});
+stepButton.addEventListener('click', () => {
+  if (firePaused && animationRunning) stepFire(performance.now());
+});
+resetButton.addEventListener('click', () => {
+  paletteIndex = 0;
+  displayedPaletteName = 'DOOM';
+  firePalette = palettes.DOOM;
+  paletteTransition = null;
+  showNumbers = false;
+  updateDisplayMode();
+  fireSpeed.value = '4';
+  updateDelay = 15;
+  pixelSizeControl.value = '8';
+  pixelSize = 8;
+  resizeFire();
+  updateControlLabels();
+  if (!fuelEnabled) igniteFire();
+  if (firePaused) {
+    firePaused = false;
+    playButton.textContent = 'Pause';
+    stepButton.hidden = true;
+    if (animationRunning) fireFrame = requestAnimationFrame(updateFire);
+  }
+  updateResetButton();
+});
+extinguishButton.addEventListener('click', () => {
+  extinguishFire();
+  updateResetButton();
+});
+document.addEventListener('pointerdown', (event) => {
+  if (!fireControls.hidden && !controlsMenu.contains(event.target)) setMenuOpen(false);
+});
+document.addEventListener('pointermove', (event) => {
+  if (fireControls.hidden || event.pointerType !== 'mouse') return;
+  const bounds = controlsMenu.getBoundingClientRect();
+  const dx = Math.max(bounds.left - event.clientX, 0, event.clientX - bounds.right);
+  const dy = Math.max(bounds.top - event.clientY, 0, event.clientY - bounds.bottom);
+  if (Math.hypot(dx, dy) > 150) setMenuOpen(false);
+});
+controlsMenu.addEventListener('mouseenter', clearCursorEffects);
 canvas.addEventListener('pointermove', updatePointerFire);
 canvas.addEventListener('pointerdown', sparkFromPointerDown);
 canvas.addEventListener('pointerup', releasePointerHold);
