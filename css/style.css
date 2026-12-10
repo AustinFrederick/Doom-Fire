@@ -441,8 +441,7 @@ textarea {
   cursor: pointer;
 }
 
-.play-button:hover,
-.menu-toggle:hover {
+.play-button:hover {
   background: rgb(255 255 255 / 10%);
 }
 
@@ -557,7 +556,8 @@ textarea {
   background: rgb(255 255 255 / 10%);
 }
 
-.reset-button:hover {
+.reset-button:hover,
+.menu-toggle:hover {
   background: rgb(14 14 19 / 75%);
 }
 
