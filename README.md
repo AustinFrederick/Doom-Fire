@@ -1,10 +1,10 @@
-Just a basic doom fire effect. I saw a video about this and wanted to learn how its made so I recreated it. 
+Fire effect from the game DOOM. I saw a video about this and wanted to learn how its made so I recreated it. 
 
 
 
 
-
-https://github.com/user-attachments/assets/a8bcd61d-6e13-47f9-99c2-f23e60a9019d
+## Demo:
+https://austinfrederick.github.io/Doom-Fire/
 
 
 
