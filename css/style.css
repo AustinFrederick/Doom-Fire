@@ -553,9 +553,12 @@ textarea {
   transform: rotate(90deg);
 }
 
-.step-button:hover,
-.reset-button:hover {
+.step-button:hover {
   background: rgb(255 255 255 / 10%);
+}
+
+.reset-button:hover {
+  background: rgb(14 14 19 / 75%);
 }
 
 .step-button:focus-visible,
